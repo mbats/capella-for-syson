@@ -29,6 +29,37 @@ export class PlaywrightWorkbench {
     await expect(this.page.getByTestId('rf__wrapper')).toBeAttached();
   }
 
+  /**
+   * Returns the editor tab of an opened representation.
+   */
+  representationTab(representationLabel: string) {
+    // The Details view also shows a tab with this test id for a selected representation: only editor tabs can be closed.
+    return this.page
+      .getByTestId(`representation-tab-${representationLabel}`)
+      .filter({ has: this.page.getByTestId(`close-representation-tab-${representationLabel}`) });
+  }
+
+  /**
+   * Shows a representation from the explorer when it is visible there, or from its editor tab otherwise.
+   */
+  async showRepresentation(representationLabel: string): Promise<void> {
+    const tab = this.representationTab(representationLabel);
+    const treeItem = this.page
+      .locator('[data-testid^="explorer://"]')
+      .first()
+      .locator(`[data-treeitemlabel="${representationLabel}"]`);
+    // Switching to a representation right after a semantic change may receive a completed diagram subscription,
+    // which closes the tab: let the representations of the editing context finish their refresh first.
+    await this.page.waitForTimeout(3_000);
+    // Opening from the explorer does not depend on the scroll position of the tab bar.
+    if (await treeItem.isVisible()) {
+      await treeItem.click();
+    } else {
+      await tab.getByText(representationLabel, { exact: true }).click();
+    }
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  }
+
   async openView(viewId: string): Promise<void> {
     await expect(this.page.getByTestId(viewId)).toBeAttached();
     await this.page.getByTestId(viewId).click();

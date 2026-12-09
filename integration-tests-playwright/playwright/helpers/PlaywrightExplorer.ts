@@ -10,7 +10,8 @@
  * Contributors:
  *     Obeo - initial API and implementation
  *******************************************************************************/
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { commitDirectEdit } from './PlaywrightDirectEdit';
 
 export class PlaywrightExplorer {
   readonly page: Page;
@@ -44,13 +45,34 @@ export class PlaywrightExplorer {
     representationDescriptionName: string,
     representationLabel: string
   ) {
-    await this.explorerLocator.getByTestId(`${treeItemLabel}-more`).click();
-    await this.page.getByTestId('new-representation').click({ force: true });
+    await this.openNewRepresentationDialog(treeItemLabel);
     await this.page.getByTestId('name').clear();
     await this.page.getByTestId('name').fill(representationLabel);
     await this.page.getByTestId('representationDescription').click();
     await this.page.getByTestId(representationDescriptionName).click();
     await this.page.getByTestId('create-representation').click();
+  }
+
+  async openNewRepresentationDialog(treeItemLabel: string) {
+    await this.explorerLocator.getByTestId(`${treeItemLabel}-more`).click();
+    // An item that also exposes the new representation tool shows a second entry opening the same dialog.
+    await this.page.getByTestId('new-representation').first().click({ force: true });
+  }
+
+  async rename(treeItemLabel: string, newLabel: string) {
+    await this.openMenu(treeItemLabel);
+    await this.page.getByTestId('rename-tree-item').last().click();
+    await commitDirectEdit(this.page, newLabel);
+  }
+
+  async setExpanded(treeItemLabel: string, expanded = true) {
+    const item = await this.getTreeItemLabel(treeItemLabel);
+    await expect(item).toBeVisible();
+    const expandedValue = String(expanded);
+    if ((await item.getAttribute('data-expanded')) !== expandedValue) {
+      await this.explorerLocator.getByTestId(`${treeItemLabel}-toggle`).click();
+      await expect(item).toHaveAttribute('data-expanded', expandedValue);
+    }
   }
 
   async select(treeItemLabel: string) {
